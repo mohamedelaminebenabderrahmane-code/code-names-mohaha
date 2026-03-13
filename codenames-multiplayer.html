@@ -1,0 +1,1082 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Codenames Online</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+
+<!-- ══════════════════════════════════════════
+     🔧 FIREBASE CONFIG — REPLACE THESE VALUES
+     1. Go to https://firebase.google.com
+     2. Create a project → Add Web App
+     3. Enable Realtime Database (Start in test mode)
+     4. Copy your config values below
+     ══════════════════════════════════════════ -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+  import { getDatabase, ref, set, get, update, onValue, off, remove }
+    from "https://www.gstatic.com/firebasejs/10.12.0/firebase-database.js";
+
+  // ┌─────────────────────────────────────────────────────┐
+  // │  PASTE YOUR FIREBASE CONFIG HERE                    │
+  // └─────────────────────────────────────────────────────┘
+  const firebaseConfig = {
+    apiKey:            "YOUR_API_KEY",
+    authDomain:        "YOUR_PROJECT.firebaseapp.com",
+    databaseURL:       "https://YOUR_PROJECT-default-rtdb.firebaseio.com",
+    projectId:         "YOUR_PROJECT_ID",
+    storageBucket:     "YOUR_PROJECT.appspot.com",
+    messagingSenderId: "YOUR_SENDER_ID",
+    appId:             "YOUR_APP_ID"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getDatabase(app);
+  window._db  = db;
+  window._ref = ref;
+  window._set = set;
+  window._get = get;
+  window._update = update;
+  window._onValue = onValue;
+  window._off = off;
+  window._remove = remove;
+  window._firebaseReady = true;
+  document.dispatchEvent(new Event('firebase-ready'));
+</script>
+
+<style>
+:root {
+  --red:      #e63946;
+  --red-dark: #c1121f;
+  --blue:     #3a86ff;
+  --blue-dark:#1a56d6;
+  --gold:     #ffd60a;
+  --green:    #22c55e;
+  --neutral:  #64748b;
+  --assassin: #0f0f14;
+  --bg:       #0c0c18;
+  --s1:       #161628;
+  --s2:       #1e1e38;
+  --s3:       #262648;
+  --text:     #f0f0ff;
+  --muted:    #6b7280;
+  --radius:   10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+
+/* ── SCREENS ── */
+.screen{display:none;min-height:100vh}
+.screen.active{display:flex;flex-direction:column}
+
+/* ══════════════ SETUP SCREEN ══════════════ */
+#setupScreen{
+  align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse 80% 50% at 20% -10%, rgba(58,134,255,.18) 0%, transparent 60%),
+    radial-gradient(ellipse 60% 40% at 80% 110%, rgba(230,57,70,.12) 0%, transparent 55%),
+    var(--bg);
+  padding:32px 20px;
+  gap:0;
+}
+.logo{
+  font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(64px,12vw,108px);
+  letter-spacing:10px;
+  line-height:1;
+  background:linear-gradient(135deg,var(--blue) 0%,var(--gold) 50%,var(--red) 100%);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+  margin-bottom:4px;
+}
+.logo-sub{font-size:12px;letter-spacing:5px;text-transform:uppercase;color:var(--muted);margin-bottom:56px}
+
+.setup-card{
+  background:var(--s1);border:1px solid rgba(255,255,255,.07);
+  border-radius:20px;padding:40px 44px;width:100%;max-width:480px;
+}
+.setup-card h2{
+  font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:3px;
+  color:var(--gold);margin-bottom:28px;text-align:center
+}
+.field{margin-bottom:20px}
+.field label{display:block;font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);margin-bottom:8px}
+.field input,.field select{
+  width:100%;padding:13px 16px;
+  background:var(--s2);border:1px solid rgba(255,255,255,.1);
+  border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;font-size:15px;
+  outline:none;transition:border-color .2s
+}
+.field input:focus,.field select:focus{border-color:var(--gold)}
+.field select option{background:var(--s2)}
+
+.divider{display:flex;align-items:center;gap:12px;margin:28px 0;color:var(--muted);font-size:12px;letter-spacing:2px}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:rgba(255,255,255,.08)}
+
+.btn-primary{
+  width:100%;padding:16px;border:none;border-radius:10px;cursor:pointer;
+  font-family:'Bebas Neue',sans-serif;font-size:24px;letter-spacing:3px;
+  background:linear-gradient(135deg,var(--blue),#6c3bef);
+  color:white;transition:all .2s;box-shadow:0 6px 24px rgba(58,134,255,.25)
+}
+.btn-primary:hover{transform:translateY(-2px);box-shadow:0 10px 32px rgba(58,134,255,.4)}
+.btn-primary:active{transform:translateY(0)}
+.btn-primary.red-btn{background:linear-gradient(135deg,var(--red-dark),var(--red))}
+.btn-primary.red-btn:hover{box-shadow:0 10px 32px rgba(230,57,70,.4)}
+
+.err{color:var(--red);font-size:13px;text-align:center;margin-top:12px;min-height:20px}
+
+/* ══════════════ LOBBY SCREEN ══════════════ */
+#lobbyScreen{
+  align-items:center;justify-content:center;
+  background:
+    radial-gradient(ellipse 60% 40% at 10% 10%, rgba(230,57,70,.1) 0%, transparent 50%),
+    radial-gradient(ellipse 60% 40% at 90% 90%, rgba(58,134,255,.1) 0%, transparent 50%),
+    var(--bg);
+  padding:32px 20px;gap:24px
+}
+.lobby-title{font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:4px;color:var(--muted);text-transform:uppercase}
+.room-link-box{
+  display:flex;align-items:center;gap:10px;
+  background:var(--s2);border:1px solid rgba(255,255,255,.08);
+  border-radius:10px;padding:12px 16px;max-width:520px;width:100%
+}
+.room-link-text{flex:1;font-size:13px;color:var(--gold);word-break:break-all;letter-spacing:.5px}
+.copy-btn{
+  padding:7px 14px;background:rgba(255,214,10,.15);border:1px solid rgba(255,214,10,.3);
+  border-radius:6px;color:var(--gold);cursor:pointer;font-size:12px;font-weight:600;
+  letter-spacing:1px;text-transform:uppercase;white-space:nowrap;transition:all .2s
+}
+.copy-btn:hover{background:rgba(255,214,10,.25)}
+
+.teams-grid{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;width:100%;max-width:720px}
+.team-panel{
+  flex:1;min-width:280px;background:var(--s1);
+  border-radius:16px;padding:24px;border:1px solid rgba(255,255,255,.06);
+  position:relative;overflow:hidden
+}
+.team-panel::before{content:'';position:absolute;top:0;left:0;right:0;height:3px}
+.team-panel.red::before{background:var(--red)}
+.team-panel.blue::before{background:var(--blue)}
+.team-heading{
+  font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:3px;margin-bottom:16px
+}
+.team-panel.red .team-heading{color:var(--red)}
+.team-panel.blue .team-heading{color:var(--blue)}
+
+.role-slot{
+  display:flex;align-items:center;gap:12px;
+  background:var(--s2);border-radius:10px;padding:14px 16px;margin-bottom:10px;
+  border:1px solid rgba(255,255,255,.05);transition:all .2s;cursor:pointer
+}
+.role-slot:hover{border-color:rgba(255,255,255,.15)}
+.role-slot.taken{cursor:default}
+.role-slot.mine{border-color:var(--gold);background:rgba(255,214,10,.06)}
+.slot-icon{font-size:24px}
+.slot-info{flex:1}
+.slot-name{font-size:13px;font-weight:600;letter-spacing:1px;text-transform:uppercase}
+.slot-player{font-size:12px;color:var(--muted);margin-top:2px}
+.slot-badge{
+  font-size:11px;font-weight:600;letter-spacing:1px;text-transform:uppercase;
+  padding:4px 10px;border-radius:100px
+}
+.badge-open{background:rgba(255,255,255,.06);color:var(--muted)}
+.badge-you{background:rgba(255,214,10,.15);color:var(--gold)}
+.badge-taken{background:rgba(34,197,94,.12);color:var(--green)}
+
+.lobby-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.btn-start{
+  padding:16px 56px;border:none;border-radius:12px;cursor:pointer;
+  font-family:'Bebas Neue',sans-serif;font-size:28px;letter-spacing:4px;
+  background:linear-gradient(135deg,var(--blue),#6c3bef);color:white;
+  transition:all .3s;opacity:.35;pointer-events:none;
+  box-shadow:0 8px 32px rgba(58,134,255,.2)
+}
+.btn-start.active{opacity:1;pointer-events:all;animation:pulse-start 2s infinite}
+.btn-start.active:hover{transform:translateY(-2px);box-shadow:0 12px 40px rgba(58,134,255,.5)}
+@keyframes pulse-start{0%,100%{box-shadow:0 8px 32px rgba(58,134,255,.3)}50%{box-shadow:0 8px 48px rgba(58,134,255,.6)}}
+
+.btn-leave{
+  padding:16px 28px;background:rgba(230,57,70,.1);border:1px solid rgba(230,57,70,.25);
+  border-radius:12px;color:var(--red);cursor:pointer;font-family:'Bebas Neue',sans-serif;
+  font-size:22px;letter-spacing:2px;transition:all .2s
+}
+.btn-leave:hover{background:rgba(230,57,70,.2)}
+
+.lobby-status{font-size:13px;color:var(--muted);letter-spacing:2px;text-transform:uppercase}
+
+/* ══════════════ GAME SCREEN ══════════════ */
+#gameScreen{background:var(--bg)}
+
+.topbar{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:14px 28px;background:var(--s1);
+  border-bottom:1px solid rgba(255,255,255,.05);
+  flex-wrap:wrap;gap:12px;position:sticky;top:0;z-index:10
+}
+.scores{display:flex;align-items:center;gap:16px}
+.score-team{display:flex;flex-direction:column;align-items:center}
+.score-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:var(--muted)}
+.score-val{font-family:'Bebas Neue',sans-serif;font-size:44px;line-height:1}
+.score-team.red .score-val{color:var(--red);text-shadow:0 0 20px rgba(230,57,70,.4)}
+.score-team.blue .score-val{color:var(--blue);text-shadow:0 0 20px rgba(58,134,255,.4)}
+.score-sep{font-family:'Bebas Neue',sans-serif;font-size:28px;color:rgba(255,255,255,.15);margin-top:12px}
+
+.turn-info{display:flex;flex-direction:column;align-items:center;gap:5px}
+.turn-pill{
+  font-family:'Bebas Neue',sans-serif;font-size:18px;letter-spacing:2px;
+  padding:6px 22px;border-radius:100px
+}
+.turn-pill.red{background:rgba(230,57,70,.2);color:var(--red);border:1px solid rgba(230,57,70,.35)}
+.turn-pill.blue{background:rgba(58,134,255,.2);color:var(--blue);border:1px solid rgba(58,134,255,.35)}
+.phase-tag{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--gold);opacity:.8}
+.my-role-tag{font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+
+.timer-wrap{display:flex;flex-direction:column;align-items:center;gap:3px}
+.timer-lbl{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted)}
+.timer{font-family:'Bebas Neue',sans-serif;font-size:42px;letter-spacing:4px;transition:color .4s}
+.timer.fine{color:var(--green)}
+.timer.warn{color:var(--gold)}
+.timer.danger{color:var(--red);animation:tblink .5s step-end infinite}
+@keyframes tblink{0%,100%{opacity:1}50%{opacity:.25}}
+
+.topbar-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tb-btn{
+  padding:9px 18px;border-radius:8px;border:1px solid rgba(255,255,255,.1);
+  cursor:pointer;background:var(--s2);color:var(--text);
+  font-family:'DM Sans',sans-serif;font-size:12px;font-weight:600;
+  letter-spacing:1px;text-transform:uppercase;transition:all .2s
+}
+.tb-btn:hover{background:var(--s3);transform:translateY(-1px)}
+.tb-btn.danger{color:var(--red);border-color:rgba(230,57,70,.3);background:rgba(230,57,70,.08)}
+.tb-btn.danger:hover{background:rgba(230,57,70,.18)}
+.view-toggle{display:flex;gap:2px;background:var(--s2);padding:3px;border-radius:9px;border:1px solid rgba(255,255,255,.06)}
+.vt-btn{
+  padding:7px 14px;border:none;border-radius:7px;cursor:pointer;
+  background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;
+  font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;transition:all .2s
+}
+.vt-btn.active{background:var(--s3);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.4)}
+
+/* clue bar */
+.cluebar{
+  display:flex;align-items:center;gap:14px;
+  padding:12px 28px;background:var(--s2);
+  border-bottom:1px solid rgba(255,255,255,.04);
+  flex-wrap:wrap;min-height:60px
+}
+.cluebar-label{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.clue-inp{
+  flex:1;min-width:160px;padding:9px 14px;
+  background:var(--s1);border:1px solid rgba(255,255,255,.1);
+  border-radius:8px;color:var(--text);font-family:'DM Sans',sans-serif;
+  font-size:15px;font-weight:600;letter-spacing:1px;text-transform:uppercase;outline:none;transition:border-color .2s
+}
+.clue-inp:focus{border-color:var(--gold)}
+.clue-num-inp{
+  padding:9px;background:var(--s1);border:1px solid rgba(255,255,255,.1);
+  border-radius:8px;color:var(--text);font-family:'Bebas Neue',sans-serif;font-size:22px;
+  width:64px;text-align:center;outline:none;-moz-appearance:textfield
+}
+.clue-num-inp::-webkit-inner-spin-button,.clue-num-inp::-webkit-outer-spin-button{-webkit-appearance:none}
+.btn-give{
+  padding:9px 24px;background:var(--gold);border:none;border-radius:8px;
+  color:#000;font-family:'Bebas Neue',sans-serif;font-size:20px;letter-spacing:2px;
+  cursor:pointer;transition:all .2s;white-space:nowrap
+}
+.btn-give:hover{transform:translateY(-1px);box-shadow:0 4px 20px rgba(255,214,10,.4)}
+
+.clue-show{
+  display:flex;align-items:center;gap:12px;
+  background:rgba(255,214,10,.07);border:1px solid rgba(255,214,10,.18);
+  border-radius:8px;padding:9px 18px;flex:1;min-width:180px;flex-wrap:wrap
+}
+.clue-word-big{font-family:'Bebas Neue',sans-serif;font-size:26px;letter-spacing:3px;color:var(--gold)}
+.clue-num-big{
+  font-family:'Bebas Neue',sans-serif;font-size:32px;color:white;
+  background:rgba(255,255,255,.1);border-radius:6px;padding:0 10px
+}
+.guesses-rem{font-size:12px;color:var(--muted);letter-spacing:1px;margin-left:auto}
+
+.waiting-clue{
+  flex:1;display:flex;align-items:center;gap:10px;
+  color:var(--muted);font-size:13px;letter-spacing:1px;font-style:italic
+}
+.dot-anim span{
+  display:inline-block;animation:dot-bounce .9s infinite;
+  font-style:normal;font-size:18px;line-height:0;vertical-align:middle
+}
+.dot-anim span:nth-child(2){animation-delay:.2s}
+.dot-anim span:nth-child(3){animation-delay:.4s}
+@keyframes dot-bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-5px)}}
+
+/* board */
+.board-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:20px}
+#board{
+  display:grid;grid-template-columns:repeat(5,1fr);
+  gap:10px;width:100%;max-width:860px
+}
+.card{
+  aspect-ratio:1.55;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;
+  cursor:pointer;font-family:'Bebas Neue',sans-serif;
+  font-size:clamp(11px,1.7vw,18px);letter-spacing:2px;
+  text-align:center;padding:6px;position:relative;
+  background:var(--s2);border:1px solid rgba(255,255,255,.07);
+  color:var(--text);transition:transform .15s,box-shadow .15s,opacity .3s;
+  user-select:none;overflow:hidden
+}
+.card:not(.revealed):not(.disabled):hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.card.revealed{cursor:default}
+.card.disabled{cursor:not-allowed;opacity:.7}
+.card.red{background:linear-gradient(135deg,var(--red-dark),var(--red));border-color:var(--red);color:white;box-shadow:0 4px 16px rgba(230,57,70,.3)}
+.card.blue{background:linear-gradient(135deg,var(--blue-dark),var(--blue));border-color:var(--blue);color:white;box-shadow:0 4px 16px rgba(58,134,255,.3)}
+.card.neutral{background:linear-gradient(135deg,#334155,#475569);border-color:rgba(255,255,255,.12);color:rgba(255,255,255,.65)}
+.card.assassin{background:linear-gradient(135deg,#070710,#12121f);border-color:rgba(255,255,255,.04);color:rgba(255,255,255,.3)}
+.card.assassin.revealed::before{content:'💀';position:absolute;font-size:22px;opacity:.5}
+
+/* spymaster hints */
+.spy-view .card:not(.revealed).spy-red{border:2px solid rgba(230,57,70,.6);color:rgba(230,57,70,.9);box-shadow:inset 0 0 0 1px rgba(230,57,70,.15)}
+.spy-view .card:not(.revealed).spy-blue{border:2px solid rgba(58,134,255,.6);color:rgba(58,134,255,.9);box-shadow:inset 0 0 0 1px rgba(58,134,255,.15)}
+.spy-view .card:not(.revealed).spy-neutral{border:2px solid var(--neutral);color:var(--neutral)}
+.spy-view .card:not(.revealed).spy-assassin{border:2px solid #333;color:#333;background:rgba(0,0,0,.5)}
+
+/* ── WIN MODAL ── */
+.modal-bg{
+  display:none;position:fixed;inset:0;
+  background:rgba(0,0,0,.85);backdrop-filter:blur(10px);
+  z-index:100;align-items:center;justify-content:center
+}
+.modal-bg.show{display:flex}
+.modal{
+  background:var(--s1);border-radius:24px;padding:52px 48px;
+  text-align:center;border:1px solid rgba(255,255,255,.09);
+  max-width:440px;width:90%;animation:modal-pop .45s cubic-bezier(.34,1.56,.64,1)
+}
+@keyframes modal-pop{from{transform:scale(.6) translateY(60px);opacity:0}to{transform:scale(1) translateY(0);opacity:1}}
+.modal-icon{font-size:72px;margin-bottom:12px}
+.modal-ttl{font-family:'Bebas Neue',sans-serif;font-size:56px;letter-spacing:5px;margin-bottom:6px}
+.modal-sub{color:var(--muted);font-size:15px;margin-bottom:36px}
+.modal-btn{
+  padding:16px 52px;background:linear-gradient(135deg,var(--blue),#6c3bef);
+  border:none;border-radius:12px;color:white;font-family:'Bebas Neue',sans-serif;
+  font-size:26px;letter-spacing:3px;cursor:pointer;transition:all .2s
+}
+.modal-btn:hover{transform:translateY(-2px);box-shadow:0 8px 28px rgba(58,134,255,.4)}
+
+/* ── TOAST ── */
+.toast{
+  position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-90px);
+  background:var(--s2);border:1px solid rgba(255,255,255,.1);border-radius:12px;
+  padding:13px 26px;font-size:13px;font-weight:600;letter-spacing:1px;
+  text-transform:uppercase;z-index:200;transition:transform .35s cubic-bezier(.34,1.56,.64,1);
+  pointer-events:none;white-space:nowrap
+}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* ── LOADING ── */
+#loadingScreen{
+  align-items:center;justify-content:center;flex-direction:column;gap:16px;
+  background:var(--bg);min-height:100vh
+}
+.spinner{
+  width:48px;height:48px;border:3px solid rgba(255,255,255,.08);
+  border-top-color:var(--blue);border-radius:50%;animation:spin 1s linear infinite
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+.loading-text{font-size:12px;letter-spacing:4px;text-transform:uppercase;color:var(--muted)}
+
+@media(max-width:600px){
+  .topbar{padding:10px 14px}
+  .cluebar{padding:10px 14px}
+  .board-wrap{padding:10px}
+  #board{gap:6px}
+  .card{font-size:9px;letter-spacing:0}
+  .setup-card{padding:28px 22px}
+  .teams-grid{flex-direction:column}
+}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loadingScreen" class="screen active">
+  <div class="spinner"></div>
+  <div class="loading-text">Connecting...</div>
+</div>
+
+<!-- SETUP -->
+<div id="setupScreen" class="screen">
+  <div class="logo">CODENAMES</div>
+  <div class="logo-sub">Online Multiplayer</div>
+
+  <div class="setup-card">
+    <h2>Join the Game</h2>
+    <div class="field">
+      <label>Your Name</label>
+      <input type="text" id="playerName" placeholder="Enter your name" maxlength="18">
+    </div>
+
+    <button class="btn-primary" onclick="createRoom()">🔗 Create New Room</button>
+    <div class="divider">or join an existing room</div>
+    <button class="btn-primary red-btn" onclick="joinFromURL()">Join from Link</button>
+
+    <div class="err" id="setupErr"></div>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div id="lobbyScreen" class="screen">
+  <div class="lobby-title">Game Lobby</div>
+
+  <div class="room-link-box">
+    <div class="room-link-text" id="roomLinkText">—</div>
+    <button class="copy-btn" onclick="copyLink()">Copy Link</button>
+  </div>
+  <div style="font-size:12px;color:var(--muted);letter-spacing:2px;text-transform:uppercase">
+    Share this link with your 3 friends
+  </div>
+
+  <div class="teams-grid">
+    <!-- RED -->
+    <div class="team-panel red">
+      <div class="team-heading">🔴 Red Team</div>
+      <div class="role-slot" id="slot-red-spy" onclick="claimRole('red','spy')">
+        <div class="slot-icon">🧠</div>
+        <div class="slot-info">
+          <div class="slot-name" style="color:var(--red)">Spymaster</div>
+          <div class="slot-player" id="name-red-spy">—</div>
+        </div>
+        <div class="slot-badge badge-open" id="badge-red-spy">Open</div>
+      </div>
+      <div class="role-slot" id="slot-red-op" onclick="claimRole('red','op')">
+        <div class="slot-icon">🕵️</div>
+        <div class="slot-info">
+          <div class="slot-name" style="color:var(--red)">Operative</div>
+          <div class="slot-player" id="name-red-op">—</div>
+        </div>
+        <div class="slot-badge badge-open" id="badge-red-op">Open</div>
+      </div>
+    </div>
+    <!-- BLUE -->
+    <div class="team-panel blue">
+      <div class="team-heading">🔵 Blue Team</div>
+      <div class="role-slot" id="slot-blue-spy" onclick="claimRole('blue','spy')">
+        <div class="slot-icon">🧠</div>
+        <div class="slot-info">
+          <div class="slot-name" style="color:var(--blue)">Spymaster</div>
+          <div class="slot-player" id="name-blue-spy">—</div>
+        </div>
+        <div class="slot-badge badge-open" id="badge-blue-spy">Open</div>
+      </div>
+      <div class="role-slot" id="slot-blue-op" onclick="claimRole('blue','op')">
+        <div class="slot-icon">🕵️</div>
+        <div class="slot-info">
+          <div class="slot-name" style="color:var(--blue)">Operative</div>
+          <div class="slot-player" id="name-blue-op">—</div>
+        </div>
+        <div class="slot-badge badge-open" id="badge-blue-op">Open</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="lobby-actions">
+    <button class="btn-start" id="startBtn" onclick="hostStartGame()">START GAME</button>
+    <button class="btn-leave" onclick="leaveRoom()">Leave</button>
+  </div>
+  <div class="lobby-status" id="lobbyStatus">0 / 4 players ready</div>
+</div>
+
+<!-- GAME -->
+<div id="gameScreen" class="screen">
+  <!-- TOP BAR -->
+  <div class="topbar">
+    <div class="scores">
+      <div class="score-team red">
+        <div class="score-label">Red Left</div>
+        <div class="score-val" id="scoreRed">9</div>
+      </div>
+      <div class="score-sep">·</div>
+      <div class="score-team blue">
+        <div class="score-label">Blue Left</div>
+        <div class="score-val" id="scoreBlue">8</div>
+      </div>
+    </div>
+
+    <div class="turn-info">
+      <div class="turn-pill red" id="turnPill">RED TEAM</div>
+      <div class="phase-tag" id="phaseTag">SPYMASTER PHASE</div>
+      <div class="my-role-tag" id="myRoleTag">You: —</div>
+    </div>
+
+    <div class="timer-wrap">
+      <div class="timer-lbl" id="timerLbl">Timer</div>
+      <div class="timer fine" id="timerEl">1:30</div>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="view-toggle">
+        <button class="vt-btn active" onclick="setView('op')">Operative</button>
+        <button class="vt-btn" onclick="setView('spy')">Spymaster</button>
+      </div>
+      <button class="tb-btn danger" onclick="endTurn()">End Turn</button>
+      <button class="tb-btn" onclick="leaveRoom()">Leave</button>
+    </div>
+  </div>
+
+  <!-- CLUE BAR -->
+  <div class="cluebar" id="cluebar">
+    <!-- spymaster input -->
+    <div id="spyInput" style="display:none;flex:1;align-items:center;gap:12px;flex-wrap:wrap;display:none">
+      <div class="cluebar-label">Your Clue:</div>
+      <input class="clue-inp" id="clueWordEl" placeholder="ONE WORD…" maxlength="20">
+      <input class="clue-num-inp" type="number" id="clueNumEl" min="1" max="9" value="1">
+      <button class="btn-give" onclick="submitClue()">GIVE CLUE</button>
+    </div>
+    <!-- waiting for spy -->
+    <div id="waitingSpy" style="display:none;flex:1">
+      <div class="waiting-clue">
+        Waiting for spymaster
+        <span class="dot-anim"><span>.</span><span>.</span><span>.</span></span>
+      </div>
+    </div>
+    <!-- active clue display -->
+    <div id="clueShowEl" style="display:none;flex:1;align-items:center;gap:12px;flex-wrap:wrap">
+      <div class="cluebar-label">Clue:</div>
+      <div class="clue-show">
+        <div class="clue-word-big" id="clueWordShow">—</div>
+        <div class="clue-num-big" id="clueNumShow">—</div>
+        <div class="guesses-rem" id="guessesRem">—</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOARD -->
+  <div class="board-wrap">
+    <div id="board"></div>
+  </div>
+</div>
+
+<!-- WIN MODAL -->
+<div class="modal-bg" id="winModal">
+  <div class="modal">
+    <div class="modal-icon" id="winIcon">🏆</div>
+    <div class="modal-ttl" id="winTitle">RED WINS!</div>
+    <div class="modal-sub" id="winSub">The red team cracked the code.</div>
+    <button class="modal-btn" onclick="leaveRoom()">BACK TO LOBBY</button>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════
+//  CONSTANTS & STATE
+// ════════════════════════════════════════
+const WORD_POOL = [
+  "APPLE","DOG","STAR","TRAIN","CODE","OCEAN","KING","TABLE","MOON","FIRE",
+  "BANK","LIGHT","GLASS","MOUSE","CAR","TREE","ROBOT","SPACE","RIVER","STONE",
+  "CLOUD","BRIDGE","PIANO","LASER","PLANE","SWORD","CASTLE","NINJA","DRAGON",
+  "SATELLITE","PHONE","BREAD","COFFEE","CAMERA","FOREST","DESERT","ENGINE",
+  "ISLAND","PIRATE","SHIP","WATER","EARTH","METAL","SILVER","GOLD","CROWN",
+  "QUEEN","KNIGHT","PRINCE","PRISON","LOCK","KEY","MAP","COMPASS",
+  "TOWER","CITY","VILLAGE","COUNTRY","FLAG","SOLDIER","ARMY","BATTLE",
+  "SHIELD","ARROW","TARGET","ROCKET","TANK","JET","AIRPORT","PILOT",
+  "FLIGHT","SUBMARINE","WHALE","SHARK","FISH","BOAT","HARBOR","ANCHOR","CAPTAIN",
+  "CLOCK","MIRROR","WINDOW","SHADOW","STORM","THUNDER","CRYSTAL","VENOM",
+  "AGENT","CIPHER","SIGNAL","FALCON","RAVEN","SPHINX","ATLAS","ZEUS"
+];
+const SPY_TIME = 90;
+const OP_TIME  = 60;
+
+let myId   = null;  // unique player id
+let myName = '';
+let roomId = null;
+let localView = 'op';  // op | spy
+let timerInterval = null;
+let timerVal = 0;
+let unsubscribe = null;
+let gameSnapshot = null; // latest game state from Firebase
+let myRole = null; // { team:'red'|'blue', role:'spy'|'op' }
+
+// ════════════════════════════════════════
+//  UTILS
+// ════════════════════════════════════════
+function uid(){return Math.random().toString(36).slice(2,10)+Date.now().toString(36)}
+function shuffle(a){return [...a].sort(()=>Math.random()-.5)}
+function show(id){document.getElementById(id).classList.add('active')}
+function hide(id){document.getElementById(id).classList.remove('active')}
+function showScreen(id){
+  ['loadingScreen','setupScreen','lobbyScreen','gameScreen'].forEach(s=>{
+    document.getElementById(s).classList.toggle('active',s===id)
+  })
+}
+
+let toastTO;
+function toast(msg){
+  const el=document.getElementById('toast')
+  el.textContent=msg;el.classList.add('show')
+  clearTimeout(toastTO)
+  toastTO=setTimeout(()=>el.classList.remove('show'),2800)
+}
+
+// ════════════════════════════════════════
+//  FIREBASE HELPERS
+// ════════════════════════════════════════
+function db(){ return window._db }
+function roomRef(path=''){ return window._ref(db(), `rooms/${roomId}${path?'/'+path:''}`) }
+
+async function fbSet(path,val){ await window._set(window._ref(db(),path),val) }
+async function fbUpdate(path,val){ await window._update(window._ref(db(),path),val) }
+async function fbGet(path){ return (await window._get(window._ref(db(),path))).val() }
+
+function fbListen(path, cb){
+  const r = window._ref(db(), path)
+  window._onValue(r, snap=>cb(snap.val()))
+  return ()=> window._off(r)
+}
+
+// ════════════════════════════════════════
+//  SETUP / ROOM
+// ════════════════════════════════════════
+function getURLRoom(){
+  return new URLSearchParams(location.search).get('room')
+}
+
+async function createRoom(){
+  const name = document.getElementById('playerName').value.trim()
+  if(!name){ document.getElementById('setupErr').textContent='Enter your name first.'; return }
+  myName = name; myId = uid()
+  roomId = Math.random().toString(36).slice(2,8).toUpperCase()
+  const url = location.origin + location.pathname + '?room=' + roomId
+  const roomData = {
+    host: myId,
+    players:{},
+    slots:{ 'red-spy':null,'red-op':null,'blue-spy':null,'blue-op':null },
+    phase:'lobby',
+    game:null
+  }
+  await fbSet(`rooms/${roomId}`, roomData)
+  history.replaceState(null,'',url)
+  enterLobby()
+}
+
+async function joinFromURL(){
+  const name = document.getElementById('playerName').value.trim()
+  if(!name){ document.getElementById('setupErr').textContent='Enter your name first.'; return }
+  const rid = getURLRoom()
+  if(!rid){ document.getElementById('setupErr').textContent='No room link found.'; return }
+  const exists = await fbGet(`rooms/${rid}`)
+  if(!exists){ document.getElementById('setupErr').textContent='Room not found. Ask for a new link.'; return }
+  myName = name; myId = uid(); roomId = rid
+  enterLobby()
+}
+
+function enterLobby(){
+  // Register player
+  fbSet(`rooms/${roomId}/players/${myId}`, { name:myName, id:myId })
+  document.getElementById('roomLinkText').textContent = location.href
+  showScreen('lobbyScreen')
+  listenRoom()
+}
+
+function listenRoom(){
+  if(unsubscribe) unsubscribe()
+  unsubscribe = fbListen(`rooms/${roomId}`, data=>{
+    if(!data){ leaveRoom(); return }
+    if(data.phase==='game' && gameSnapshot===null){
+      // game just started
+      gameSnapshot = data.game
+      enterGame(data.game)
+      return
+    }
+    if(data.phase==='game'){
+      gameSnapshot = data.game
+      syncGameUI(data.game)
+      return
+    }
+    // lobby phase
+    updateLobbyUI(data)
+  })
+}
+
+function updateLobbyUI(data){
+  const slots = data.slots || {}
+  const players = data.players || {}
+  let filled = 0
+  ;['red-spy','red-op','blue-spy','blue-op'].forEach(key=>{
+    const pid = slots[key]
+    const name = pid ? (players[pid]?.name||'Player') : null
+    document.getElementById('name-'+key).textContent = name || '—'
+    const badge = document.getElementById('badge-'+key)
+    const slot  = document.getElementById('slot-'+key)
+    if(!pid){
+      badge.className='slot-badge badge-open'; badge.textContent='Open'
+      slot.classList.remove('mine','taken')
+    } else if(pid===myId){
+      badge.className='slot-badge badge-you'; badge.textContent='You ✓'
+      slot.classList.add('mine'); slot.classList.remove('taken')
+      filled++
+    } else {
+      badge.className='slot-badge badge-taken'; badge.textContent='Taken'
+      slot.classList.add('taken'); slot.classList.remove('mine')
+      filled++
+    }
+  })
+  const allReady = filled===4
+  const btn = document.getElementById('startBtn')
+  btn.classList.toggle('active', allReady && data.host===myId)
+  document.getElementById('lobbyStatus').textContent =
+    allReady ? (data.host===myId ? 'All ready — you can start!' : 'All ready — waiting for host')
+             : `${filled} / 4 players seated`
+}
+
+async function claimRole(team,role){
+  const key = `${team}-${role}`
+  const current = await fbGet(`rooms/${roomId}/slots/${key}`)
+  if(current && current!==myId){ toast('Slot already taken!'); return }
+  // release previous slot
+  const allSlots = await fbGet(`rooms/${roomId}/slots`)
+  const updates = {}
+  Object.entries(allSlots||{}).forEach(([k,v])=>{ if(v===myId) updates[`rooms/${roomId}/slots/${k}`]=null })
+  updates[`rooms/${roomId}/slots/${key}`] = myId
+  await window._update(window._ref(db()),updates)
+}
+
+async function hostStartGame(){
+  const slots = await fbGet(`rooms/${roomId}/slots`)
+  if(Object.values(slots||{}).filter(Boolean).length<4){ toast('Need all 4 players!'); return }
+  const words = shuffle(WORD_POOL).slice(0,25)
+  let roles=[]
+  for(let i=0;i<9;i++) roles.push('red')
+  for(let i=0;i<8;i++) roles.push('blue')
+  for(let i=0;i<7;i++) roles.push('neutral')
+  roles.push('assassin')
+  roles=shuffle(roles)
+  const game = {
+    words, roles,
+    revealed: new Array(25).fill(false),
+    currentTeam:'red', phase:'spy',
+    clueWord:'', clueNumber:0, guessesLeft:0,
+    redLeft:9, blueLeft:8,
+    timerStart: Date.now(), timerDuration: SPY_TIME*1000,
+    over:false, winner:null, winReason:null,
+    slots
+  }
+  await fbUpdate(`rooms/${roomId}`,{ phase:'game', game })
+}
+
+function leaveRoom(){
+  if(unsubscribe) unsubscribe()
+  stopTimer()
+  if(roomId && myId) fbUpdate(`rooms/${roomId}/players/${myId}`,null).catch(()=>{})
+  gameSnapshot=null; myRole=null
+  history.replaceState(null,'',location.pathname)
+  showScreen('setupScreen')
+}
+
+// ════════════════════════════════════════
+//  GAME ENTER
+// ════════════════════════════════════════
+function enterGame(g){
+  // Determine my role
+  const slots = g.slots||{}
+  myRole = null
+  Object.entries(slots).forEach(([key,pid])=>{
+    if(pid===myId){
+      const [team,role]=key.split('-')
+      myRole={team,role}
+    }
+  })
+  // Default view
+  localView = (myRole?.role==='spy') ? 'spy' : 'op'
+  showScreen('gameScreen')
+  syncGameUI(g)
+}
+
+// ════════════════════════════════════════
+//  GAME UI SYNC
+// ════════════════════════════════════════
+function syncGameUI(g){
+  if(!g) return
+  gameSnapshot=g
+
+  // Scores
+  document.getElementById('scoreRed').textContent  = g.redLeft
+  document.getElementById('scoreBlue').textContent = g.blueLeft
+
+  // Turn pill
+  const pill = document.getElementById('turnPill')
+  pill.textContent = g.currentTeam.toUpperCase()+' TEAM'
+  pill.className = 'turn-pill '+g.currentTeam
+
+  // Phase tag
+  document.getElementById('phaseTag').textContent =
+    g.phase==='spy' ? 'SPYMASTER PHASE' : 'OPERATIVE PHASE'
+
+  // My role tag
+  if(myRole){
+    document.getElementById('myRoleTag').textContent =
+      `You: ${myRole.team.toUpperCase()} ${myRole.role==='spy'?'Spymaster':'Operative'}`
+  }
+
+  // Clue bar
+  const amISpy = myRole?.role==='spy' && myRole?.team===g.currentTeam
+  const amIOp  = myRole?.role==='op'  && myRole?.team===g.currentTeam
+  const spyInp = document.getElementById('spyInput')
+  const waitSpy= document.getElementById('waitingSpy')
+  const clueShw= document.getElementById('clueShowEl')
+
+  spyInp.style.display='none'; waitSpy.style.display='none'; clueShw.style.display='none'
+
+  if(g.phase==='spy'){
+    if(amISpy) spyInp.style.display='flex'
+    else waitSpy.style.display='flex'
+  } else {
+    // op phase — show clue to everyone
+    clueShw.style.display='flex'
+    document.getElementById('clueWordShow').textContent = g.clueWord||'—'
+    document.getElementById('clueNumShow').textContent  = g.clueNumber||'—'
+    document.getElementById('guessesRem').textContent   =
+      g.guessesLeft>0 ? `${g.guessesLeft} guess${g.guessesLeft!==1?'es':''} left` : 'No guesses left'
+  }
+
+  // View toggle sync
+  document.querySelectorAll('.vt-btn').forEach((b,i)=>{
+    b.classList.toggle('active',(i===0&&localView==='op')||(i===1&&localView==='spy'))
+  })
+
+  // Board
+  renderBoard(g)
+
+  // Timer — restart only if phase/team changed or timer not running
+  syncTimer(g)
+
+  // Win
+  if(g.over) showWin(g.winner, g.winReason)
+}
+
+// ════════════════════════════════════════
+//  BOARD RENDER
+// ════════════════════════════════════════
+function renderBoard(g){
+  const board = document.getElementById('board')
+  board.className = localView==='spy' ? 'spy-view' : ''
+  board.innerHTML=''
+  const canGuess = !g.over && g.phase==='op' &&
+    myRole?.role==='op' && myRole?.team===g.currentTeam && g.guessesLeft>0
+
+  g.words.forEach((word,i)=>{
+    const card = document.createElement('div')
+    card.className='card'
+    if(g.revealed[i]){
+      card.classList.add(g.roles[i],'revealed')
+    } else if(localView==='spy'){
+      card.classList.add('spy-'+g.roles[i])
+    }
+    if(!g.revealed[i] && !canGuess) card.classList.add('disabled')
+    card.textContent=word
+    if(canGuess && !g.revealed[i]) card.onclick=()=>guess(i)
+    board.appendChild(card)
+  })
+}
+
+// ════════════════════════════════════════
+//  TIMER
+// ════════════════════════════════════════
+function syncTimer(g){
+  stopTimer()
+  if(g.over) return
+  const elapsed = (Date.now()-g.timerStart)/1000
+  timerVal = Math.max(0, Math.round(g.timerDuration/1000 - elapsed))
+  const lbl = g.phase==='spy' ? 'Spymaster Timer' : 'Operative Timer'
+  document.getElementById('timerLbl').textContent = lbl
+  updateTimerEl()
+  timerInterval = setInterval(()=>{
+    timerVal--
+    updateTimerEl()
+    if(timerVal<=0){
+      stopTimer()
+      handleTimerEnd()
+    }
+  },1000)
+}
+
+function stopTimer(){ clearInterval(timerInterval); timerInterval=null }
+
+function updateTimerEl(){
+  const el=document.getElementById('timerEl')
+  const m=Math.floor(timerVal/60), s=timerVal%60
+  el.textContent=`${m}:${s.toString().padStart(2,'0')}`
+  el.className='timer '+(timerVal<=15?'danger':timerVal<=30?'warn':'fine')
+}
+
+function handleTimerEnd(){
+  const g=gameSnapshot; if(!g||g.over) return
+  if(g.phase==='spy'){
+    toast('⏰ Spy time up! Operative phase starts.')
+    // if I am the spy for current team, force advance
+    if(myRole?.role==='spy'&&myRole?.team===g.currentTeam){
+      advanceToOp('TIME UP', 0)
+    }
+  } else {
+    toast('⏰ Operative time up! Turn ends.')
+    if(myRole?.role==='op'&&myRole?.team===g.currentTeam){
+      doEndTurn()
+    }
+  }
+}
+
+// ════════════════════════════════════════
+//  GAME ACTIONS (writes to Firebase)
+// ════════════════════════════════════════
+async function submitClue(){
+  const g=gameSnapshot; if(!g) return
+  if(g.phase!=='spy') return
+  const word = document.getElementById('clueWordEl').value.trim().toUpperCase()
+  const num  = parseInt(document.getElementById('clueNumEl').value)
+  if(!word||isNaN(num)||num<1){ toast('Enter clue + number!'); return }
+  if(word.includes(' ')){ toast('One word only!'); return }
+  document.getElementById('clueWordEl').value=''
+  await advanceToOp(word, num)
+}
+
+async function advanceToOp(word, num){
+  await fbUpdate(`rooms/${roomId}/game`,{
+    phase:'op', clueWord:word, clueNumber:num,
+    guessesLeft:num+1,
+    timerStart:Date.now(), timerDuration:OP_TIME*1000
+  })
+}
+
+async function guess(index){
+  const g=gameSnapshot; if(!g||g.over) return
+  if(g.phase!=='op') return
+  if(g.revealed[index]) return
+
+  const role = g.roles[index]
+  const newRevealed = [...g.revealed]; newRevealed[index]=true
+  let redLeft=g.redLeft, blueLeft=g.blueLeft
+  if(role==='red') redLeft--
+  if(role==='blue') blueLeft--
+  const newGuesses = g.guessesLeft-1
+
+  // Check assassin
+  if(role==='assassin'){
+    const winner = g.currentTeam==='red'?'blue':'red'
+    await fbUpdate(`rooms/${roomId}/game`,{
+      revealed:newRevealed, redLeft, blueLeft,
+      over:true, winner, winReason:'assassin'
+    }); return
+  }
+  // Check win
+  if(redLeft<=0){
+    await fbUpdate(`rooms/${roomId}/game`,{
+      revealed:newRevealed, redLeft, blueLeft,
+      over:true, winner:'red', winReason:'found'
+    }); return
+  }
+  if(blueLeft<=0){
+    await fbUpdate(`rooms/${roomId}/game`,{
+      revealed:newRevealed, redLeft, blueLeft,
+      over:true, winner:'blue', winReason:'found'
+    }); return
+  }
+
+  // Wrong team card or no guesses → end turn
+  if(role!==g.currentTeam || newGuesses<=0){
+    const nextTeam = g.currentTeam==='red'?'blue':'red'
+    await fbUpdate(`rooms/${roomId}/game`,{
+      revealed:newRevealed, redLeft, blueLeft,
+      guessesLeft:0,
+      currentTeam:nextTeam, phase:'spy',
+      clueWord:'', clueNumber:0,
+      timerStart:Date.now(), timerDuration:SPY_TIME*1000
+    })
+    if(role!==g.currentTeam) toast(`Wrong card! Turn passes to ${nextTeam}.`)
+    else toast('Out of guesses — turn passes!')
+    return
+  }
+
+  // Correct guess, still has guesses
+  await fbUpdate(`rooms/${roomId}/game`,{
+    revealed:newRevealed, redLeft, blueLeft, guessesLeft:newGuesses
+  })
+}
+
+async function endTurn(){
+  const g=gameSnapshot; if(!g||g.over) return
+  await doEndTurn()
+}
+
+async function doEndTurn(){
+  const g=gameSnapshot; if(!g) return
+  const nextTeam = g.currentTeam==='red'?'blue':'red'
+  await fbUpdate(`rooms/${roomId}/game`,{
+    currentTeam:nextTeam, phase:'spy',
+    clueWord:'', clueNumber:0, guessesLeft:0,
+    timerStart:Date.now(), timerDuration:SPY_TIME*1000
+  })
+}
+
+function setView(v){
+  localView=v
+  document.querySelectorAll('.vt-btn').forEach((b,i)=>{
+    b.classList.toggle('active',(i===0&&v==='op')||(i===1&&v==='spy'))
+  })
+  if(gameSnapshot) renderBoard(gameSnapshot)
+}
+
+// ════════════════════════════════════════
+//  WIN
+// ════════════════════════════════════════
+function showWin(winner,reason){
+  stopTimer()
+  const modal=document.getElementById('winModal')
+  document.getElementById('winIcon').textContent = reason==='assassin'?'💀':'🏆'
+  document.getElementById('winTitle').textContent = winner.toUpperCase()+' WINS!'
+  document.getElementById('winSub').textContent = reason==='assassin'
+    ? `Someone hit the assassin — ${winner} team wins by default!`
+    : `The ${winner} team found all their agents!`
+  modal.classList.add('show')
+}
+
+// ════════════════════════════════════════
+//  COPY LINK
+// ════════════════════════════════════════
+function copyLink(){
+  navigator.clipboard.writeText(location.href).then(()=>toast('Link copied!')).catch(()=>{
+    const el=document.getElementById('roomLinkText')
+    const range=document.createRange(); range.selectNode(el)
+    window.getSelection().removeAllRanges(); window.getSelection().addRange(range)
+    document.execCommand('copy'); toast('Link copied!')
+  })
+}
+
+// ════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════
+document.addEventListener('firebase-ready', ()=>{
+  myId = uid()
+  const urlRoom = getURLRoom()
+  if(urlRoom){
+    roomId = urlRoom
+    document.getElementById('setupErr').textContent=''
+    // Show join UI
+    showScreen('setupScreen')
+    // Show "join" context
+    document.querySelector('.setup-card h2').textContent = 'Join Room'
+  } else {
+    showScreen('setupScreen')
+  }
+})
+
+// Fallback if firebase-ready already fired
+if(window._firebaseReady){
+  myId = uid()
+  showScreen('setupScreen')
+}
+</script>
+</body>
+</html>
